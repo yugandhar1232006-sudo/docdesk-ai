@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import time
 from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.parse import urlparse
@@ -74,6 +75,8 @@ def seed():
         conn.execute("""CREATE TABLE IF NOT EXISTS docdesk_login_attempts(
           client TEXT NOT NULL, bucket BIGINT NOT NULL, attempts INT NOT NULL,
           PRIMARY KEY(client,bucket))""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS docdesk_usage (
+            scope TEXT NOT NULL, day BIGINT NOT NULL, calls INT NOT NULL, PRIMARY KEY(scope,day))""")
         conn.execute(f"""CREATE TABLE IF NOT EXISTS manual_passages(
             source_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
             embedding vector({DIMENSIONS}) NOT NULL)""")
@@ -84,6 +87,25 @@ def seed():
                 [(p["id"], p["title"], p["body"], v) for p, v in zip(MANUAL, vectors)])
         conn.execute("DELETE FROM manual_passages WHERE NOT (source_id = ANY(%s))",
                      ([p["id"] for p in MANUAL],))
+
+
+def reserve_usage(user):
+    """Cap hosted model work across all accounts and per user (UTC calendar day)."""
+    day = int(time.time()) // 86400
+    class Limit(Exception):
+        pass
+    try:
+        with connect() as db:
+            db.execute("DELETE FROM docdesk_usage WHERE day < %s", (day - 2,))
+            for scope, cap in [("global", 50), ("account:" + user, 10)]:
+                row = db.execute("""INSERT INTO docdesk_usage (scope,day,calls) VALUES (%s,%s,1)
+                    ON CONFLICT (scope,day) DO UPDATE SET calls=docdesk_usage.calls+1
+                    WHERE docdesk_usage.calls < %s RETURNING calls""", (scope,day,cap)).fetchone()
+                if not row:
+                    raise Limit()
+        return True
+    except Limit:
+        return False
 
 
 def retrieve(question):

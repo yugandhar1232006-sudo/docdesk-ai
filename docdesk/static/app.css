@@ -13,3 +13,7 @@ h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal;letter-spac
 .login-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(310px,1fr);gap:clamp(28px,8vw,112px);padding-top:clamp(35px,10vh,120px);padding-bottom:40px;align-items:center}
 .login-copy p:last-child{max-width:32em;color:var(--muted)}.login-card input{font:inherit;width:100%;padding:10px 12px;border:1px solid #89968c;border-radius:5px;background:#fff;color:inherit}.login-card button{width:100%;margin-top:19px}.login-card p:last-child{margin:8px 0 0}.login-card form>label{margin-top:11px}#login-status:empty{display:none}
 @media(max-width:720px){.login-layout{grid-template-columns:1fr}.login-copy h1 br{display:none}.intro{padding-top:28px}.card h2{font-size:1.4rem}}
+.login-secondary{padding-top:9px}.login-secondary button{margin-top:0}
+.login-links{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}
+.login-card .text-button{display:block;width:auto;background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:3px;border:0;border-radius:0;padding:4px 0;margin-top:6px;font-size:.87rem;text-align:left}
+.login-card .helper{font-size:.87rem;margin:4px 0 0}.login-card #login-status{margin-top:12px;font-size:.9rem}

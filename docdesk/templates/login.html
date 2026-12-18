@@ -1,11 +1,45 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | DocDesk</title><link rel="stylesheet" href="/assets/app.css"><script defer src="/assets/login.js"></script></head>
 <body class="login-page">
-<header><div class="bar"><a class="brand" href="/">DocDesk</a><span class="tag">Owner workspace</span></div></header>
+<header><div class="bar"><a class="brand" href="/">DocDesk</a><span class="tag">Knowledge workspace</span></div></header>
 <main class="login-layout">
-<section class="login-copy"><p class="eyebrow">Knowledge workspace</p><h1>Product answers,<br>with the source attached.</h1><p>Search the manual and see which passage supports the answer. This workspace contains a fictional product handbook.</p></section>
-<section class="card login-card"><h2>Sign in</h2><p class="muted">Use your DocDesk account to open the workspace.</p>
-<form id="login"><label for="name">Username</label><input id="name" name="username" autocomplete="username" maxlength="120" required>
+<section class="login-copy"><p class="eyebrow">Product handbook</p><h1>Product answers,<br>with the source attached.</h1><p>Search the manual and see which passage supports the answer. This workspace contains a fictional product handbook.</p></section>
+<section class="card login-card">
+<section id="sign-in-panel">
+<h2>Sign in</h2><p class="muted">Open your DocDesk workspace.</p>
+<form id="login">
+<label id="name-label" for="name">Username or email</label><input id="name" name="username" autocomplete="username" maxlength="120" required>
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
-<button id="submit" type="submit">Sign in</button><p id="login-status" role="status" aria-live="polite"></p></form>
+<button type="submit">Sign in</button>
+</form>
+<div class="login-secondary"><button id="google" type="button" class="quiet">Continue with Google</button></div>
+<div class="login-links"><button type="button" class="text-button" data-panel="create-panel">Create account</button><button type="button" class="text-button" data-panel="recover-panel">Forgot password?</button></div>
+</section>
+<section id="create-panel" hidden>
+<h2>Create an account</h2><p class="muted">We’ll ask you to verify your email.</p>
+<form id="create"><label for="create-email">Email</label><input id="create-email" type="email" autocomplete="email" required maxlength="254"><label for="create-password">Password</label><input id="create-password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required><p class="muted helper">Use at least 12 characters.</p><button type="submit">Create account</button></form>
+<button type="button" class="text-button" data-panel="verify-panel">I already have a confirmation code</button>
+<button type="button" class="text-button" data-panel="sign-in-panel">Back to sign in</button>
+</section>
+<section id="verify-panel" hidden>
+<h2>Verify email</h2><p class="muted">Enter the confirmation code from your email.</p>
+<form id="verify"><label for="verify-email">Email</label><input type="email" id="verify-email" autocomplete="email" required maxlength="254"><label for="verify-code">Confirmation code</label><input id="verify-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required><button type="submit">Verify email</button></form>
+<button type="button" class="text-button" data-panel="sign-in-panel">Back to sign in</button>
+</section>
+<section id="recover-panel" hidden>
+<h2>Reset your password</h2><p class="muted">Request a code for your DocDesk email address.</p>
+<form id="recover"><label for="recover-email">Email</label><input id="recover-email" type="email" autocomplete="email" required maxlength="254"><button type="submit">Send reset code</button></form>
+<button type="button" class="text-button" data-panel="recover-code-panel">I already have a reset code</button>
+<button type="button" class="text-button" data-panel="sign-in-panel">Back to sign in</button>
+</section>
+<section id="recover-code-panel" hidden>
+<h2>Enter reset code</h2><p class="muted">If a password reset is available for your account, you’ll receive a code.</p>
+<form id="recover-code"><label for="code-email">Email</label><input id="code-email" type="email" autocomplete="email" required maxlength="254"><label for="reset-code">Reset code</label><input id="reset-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required><button type="submit">Verify code</button></form>
+<button type="button" class="text-button" data-panel="recover-panel">Back to reset</button>
+</section>
+<section id="password-panel" hidden>
+<h2>Choose a new password</h2>
+<form id="new-password"><label for="reset-password">New password</label><input type="password" id="reset-password" autocomplete="new-password" minlength="12" maxlength="72" required><label for="repeat-password">Repeat password</label><input type="password" id="repeat-password" autocomplete="new-password" minlength="12" maxlength="72" required><button type="submit">Change password</button></form>
+</section>
+<p id="login-status" role="status" aria-live="polite"></p>
 </section></main></body></html>

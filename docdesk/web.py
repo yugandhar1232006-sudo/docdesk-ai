@@ -1,4 +1,4 @@
-"""DocDesk web entry point. The workspace and both data routes require sign-in."""
+"""Owner preview on localhost; managed email and Google accounts when configured."""
 import os
 from pathlib import Path
 from fastapi import FastAPI, Request, HTTPException, Depends
@@ -6,9 +6,12 @@ from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import auth, rag
+from . import accounts, auth, rag
 
 STATIC = Path(__file__).parent / "static"
+APP_TOKEN = "dd_account"
+RESET_TOKEN = "dd_recovery"
+PKCE = "dd_google_flow"
 app = FastAPI(title="DocDesk", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "*.vercel.app"])
 app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
@@ -25,18 +28,59 @@ async def protect(request: Request, call_next):
     return response
 
 def same_origin(request):
-    origin = request.headers.get("origin")
-    scheme = "https" if rag.HOSTED else request.url.scheme
-    if origin != scheme + "://" + request.url.netloc:
+    expected = os.environ["DOCDESK_ORIGIN"].rstrip("/") if accounts.enabled() else (
+        ("https" if rag.HOSTED else request.url.scheme) + "://" + request.url.netloc)
+    if request.headers.get("origin") != expected:
         raise HTTPException(403, "Open this page directly and try again.")
 
+def get_user(request: Request):
+    if accounts.enabled():
+        token = request.cookies.get(APP_TOKEN)
+        if token:
+            try:
+                user = accounts.call("/user", token=token, method="GET")
+                if user.get("id") and user.get("email_confirmed_at"):
+                    return str(user["id"])
+            except accounts.ProviderError:
+                pass
+        return None
+    return "owner" if not rag.HOSTED and auth.valid(request.cookies.get(auth.COOKIE)) else None
+
 def signed_in(request: Request):
-    if not auth.valid(request.cookies.get(auth.COOKIE)):
+    user = get_user(request)
+    if not user:
         raise HTTPException(401, "Sign in to use DocDesk.")
+    return user
+
+def account_configured():
+    if not accounts.enabled():
+        raise HTTPException(503, "Online accounts aren't connected yet. The Mac preview uses your existing owner sign-in.")
+
+def cookie(r, name, token, ttl, *, samesite="lax"):
+    r.set_cookie(name, token, max_age=ttl, httponly=True,
+                 secure=rag.HOSTED or os.getenv("DOCDESK_ORIGIN","").startswith("https://"),
+                 samesite=samesite, path="/")
+    return r
+
+def remove_cookie(r, name):
+    r.delete_cookie(name,path="/")
+    return r
 
 class Login(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=256)
+
+class Email(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+class Signup(Email):
+    password: str = Field(min_length=12, max_length=72)
+
+class Verify(Email):
+    code: str = Field(pattern=r"^[0-9]{6,8}$")
+
+class NewPassword(BaseModel):
+    password: str = Field(min_length=12, max_length=72)
 
 class Question(BaseModel):
     question: str = Field(min_length=1, max_length=500)
@@ -44,18 +88,29 @@ class Question(BaseModel):
 
 @app.get("/")
 def home(request: Request):
-    return FileResponse(STATIC.parent / "templates" / ("index.html" if auth.valid(request.cookies.get(auth.COOKIE)) else "login.html"))
+    return FileResponse(STATIC.parent / "templates" / ("index.html" if get_user(request) else "login.html"))
+
+@app.get("/api/account-options")
+def account_options():
+    return {"mode":"accounts" if accounts.enabled() else "local_owner"}
 
 @app.post("/api/login")
 def login(body: Login, request: Request):
     same_origin(request)
-    if not auth.config():
-        raise HTTPException(503, "Owner sign-in is not configured.")
+    if accounts.enabled():
+        try:
+            token, ttl = accounts.access(accounts.call("/token?grant_type=password",
+                {"email":body.name.strip(), "password":body.password}))
+            return cookie(JSONResponse({"ok":True}), APP_TOKEN, token, ttl)
+        except accounts.ProviderError as e:
+            if e.status >= 500:
+                raise HTTPException(503, "Sign-in is temporarily unavailable.")
+            if e.status == 429:
+                raise HTTPException(429, "Too many attempts. Try again later.")
+            raise HTTPException(401, "Check your email and password, and confirm your email first.")
+    if rag.HOSTED or not auth.config():
+        raise HTTPException(503, "Online accounts have not been configured.")
     ip = request.client.host if request.client else "unknown"
-    if rag.HOSTED:
-        forwarded = request.headers.get("x-vercel-forwarded-for")
-        if forwarded:
-            ip = forwarded.split(",")[0].strip()
     try:
         allowed = auth.reserve_login(ip)
     except Exception:
@@ -64,31 +119,128 @@ def login(body: Login, request: Request):
         raise HTTPException(429, "Too many attempts. Wait ten minutes and try again.")
     if not auth.check(body.name.strip(),body.password):
         raise HTTPException(401,"Username or password is incorrect.")
+    return cookie(JSONResponse({"ok":True}), auth.COOKIE, auth.sign(), auth.MAX_AGE, samesite="strict")
+
+@app.post("/api/signup")
+def signup(body: Signup, request: Request):
+    same_origin(request)
+    account_configured()
+    try:
+        # Deliberately ignore any token. The user must confirm email before app login.
+        accounts.call("/signup", {"email":body.email, "password":body.password})
+    except accounts.ProviderError as e:
+        if e.status == 429:
+            raise HTTPException(429, "Please wait before requesting another code.")
+        if e.status >= 500:
+            raise HTTPException(503, "Account creation is temporarily unavailable.")
+        # Don't disclose whether the email already has an account.
+    return {"ok":True}
+
+@app.post("/api/signup/confirm")
+def confirm_signup(body: Verify, request: Request):
+    same_origin(request)
+    account_configured()
+    try:
+        accounts.call("/verify", {"type":"email","email":body.email,"token":body.code})
+    except accounts.ProviderError:
+        raise HTTPException(400, "That code is invalid or expired.")
+    return {"ok":True}
+
+@app.post("/api/recover")
+def recover(body: Email, request: Request):
+    same_origin(request)
+    account_configured()
+    try:
+        accounts.call("/recover", {"email":body.email})
+    except accounts.ProviderError as e:
+        if e.status >= 500:
+            raise HTTPException(503, "Password recovery is temporarily unavailable.")
+        # Same result for unknown addresses, invalid targets, and provider throttling.
+    return {"ok":True}
+
+@app.post("/api/recover/confirm")
+def confirm_recovery(body: Verify, request: Request):
+    same_origin(request)
+    account_configured()
+    try:
+        token, ttl = accounts.access(accounts.call("/verify",
+            {"type":"recovery","email":body.email,"token":body.code}))
+    except accounts.ProviderError:
+        raise HTTPException(400, "That code is invalid or expired.")
+    return cookie(JSONResponse({"ok":True}), RESET_TOKEN, token, min(ttl, 600), samesite="strict")
+
+@app.post("/api/recover/password")
+def change_password(body: NewPassword, request: Request):
+    same_origin(request)
+    account_configured()
+    token = request.cookies.get(RESET_TOKEN)
+    if not token:
+        raise HTTPException(401, "Request a new password reset code first.")
+    try:
+        accounts.call("/user", {"password":body.password}, token=token, method="PUT")
+    except accounts.ProviderError:
+        raise HTTPException(400, "The password could not be updated. Request a fresh reset code or use a different password.")
+    try:
+        accounts.call("/logout?scope=global", token=token)
+    except accounts.ProviderError:
+        pass
     r = JSONResponse({"ok":True})
-    r.set_cookie(auth.COOKIE, auth.sign(), max_age=auth.MAX_AGE, httponly=True,
-                 secure=rag.HOSTED, samesite="strict", path="/")
+    for name in (RESET_TOKEN, APP_TOKEN, auth.COOKIE):
+        remove_cookie(r, name)
     return r
+
+@app.post("/api/google")
+def google_start(request: Request):
+    same_origin(request)
+    account_configured()
+    url, verifier = accounts.google()
+    return cookie(JSONResponse({"url":url}), PKCE, verifier, 600)
+
+@app.get("/auth/google/callback")
+def google_callback(request: Request, code: str = ""):
+    failed = RedirectResponse("/?auth=google-error", status_code=303)
+    verifier = request.cookies.get(PKCE)
+    if not (accounts.enabled() and verifier and 0 < len(code) <= 256 and 43 <= len(verifier) <= 128):
+        return remove_cookie(failed, PKCE)
+    try:
+        token, ttl = accounts.access(accounts.call("/token?grant_type=pkce", {
+            "auth_code":code, "code_verifier":verifier}))
+    except accounts.ProviderError:
+        return remove_cookie(failed, PKCE)
+    r = cookie(RedirectResponse("/",status_code=303), APP_TOKEN, token, ttl)
+    return remove_cookie(r, PKCE)
 
 @app.post("/api/logout")
 def logout(request: Request):
     same_origin(request)
+    token = request.cookies.get(APP_TOKEN)
+    if accounts.enabled() and token:
+        try:
+            accounts.call("/logout?scope=local", token=token)
+        except accounts.ProviderError:
+            pass
     r = JSONResponse({"ok":True})
-    r.delete_cookie(auth.COOKIE,path="/",secure=rag.HOSTED,httponly=True,samesite="strict")
+    for name in (APP_TOKEN, RESET_TOKEN, auth.COOKIE, PKCE):
+        remove_cookie(r, name)
     return r
 
 @app.get("/api/sources",dependencies=[Depends(signed_in)])
 def sources():
     return {"sources": rag.MANUAL}
 
-@app.post("/api/ask",dependencies=[Depends(signed_in)])
-def ask(body: Question, request: Request):
+@app.post("/api/ask")
+def ask(body: Question, request: Request, user: str = Depends(signed_in)):
     same_origin(request)
     q = body.question.strip()
     if not q:
         raise HTTPException(422, "Type a question first.")
     try:
+        if rag.HOSTED and not rag.reserve_usage(user):
+            raise HTTPException(429, "DocDesk has reached its daily question limit.")
         return rag.ask(q, with_answer=not (
             body.retrieval_only or os.environ.get("DOCDESK_RETRIEVAL_ONLY") == "1"
         ))
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(503, "The document search or model is temporarily unavailable.")
