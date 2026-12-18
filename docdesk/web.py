@@ -232,7 +232,7 @@ def logout(request: Request):
 
 @app.get("/api/sources",dependencies=[Depends(signed_in)])
 def sources():
-    return {"sources": rag.MANUAL}
+    return {"sources": rag.MANUAL, "sample_questions_only": rag.GEMINI}
 
 @app.post("/api/ask")
 def ask(body: Question, request: Request, user: str = Depends(signed_in)):
@@ -240,6 +240,8 @@ def ask(body: Question, request: Request, user: str = Depends(signed_in)):
     q = body.question.strip()
     if not q:
         raise HTTPException(422, "Type a question first.")
+    if rag.GEMINI and q not in rag.DEMO_QUESTIONS:
+        raise HTTPException(422, "This hosted demo accepts only the three sample questions shown.")
     try:
         if rag.HOSTED and not rag.reserve_usage(user):
             raise HTTPException(429, "DocDesk has reached its daily question limit.")

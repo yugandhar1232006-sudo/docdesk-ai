@@ -27,7 +27,14 @@ function render(container, passages, prefix){
   }
 }
 fetch("/api/sources").then(r => { if (!r.ok) throw Error(); return r.json(); })
-  .then(data => render($("manual"), data.sources, "manual-"))
+  .then(data => {
+    render($("manual"), data.sources, "manual-");
+    if (data.sample_questions_only) {
+      $("sample-question-note").hidden = false;
+      $("question").readOnly = true;
+      $("question").placeholder = "Choose one of the examples below.";
+    }
+  })
   .catch(() => { $("manual").textContent = "The manual could not be loaded."; });
 $("ask").addEventListener("submit", async e => {
   e.preventDefault();

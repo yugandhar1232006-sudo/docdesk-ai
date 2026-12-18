@@ -23,3 +23,12 @@ The Mac can still use its local owner login. Vercel fails closed until managed a
 4. Verify all three flows with a test account before sending the public URL. The browser receives only HTTP-only, short-lived access cookies; expired sessions require sign-in again. Hosted questions are limited to 10 per account and 50 total per UTC day, in addition to the model provider's spend controls.
 
 Official references: [Supabase password auth](https://supabase.com/docs/guides/auth/passwords), [email templates](https://supabase.com/docs/guides/auth/auth-email-templates), [Google provider](https://supabase.com/docs/guides/auth/social-login/auth-google).
+
+## Optional Gemini free-tier preview
+
+For an unbilled Gemini Developer API project, set `DOCDESK_MODEL_PROVIDER=gemini`
+and the server-only `GEMINI_API_KEY`. Re-index the manual using the normal hosted
+seed step. Gemini uses a separate vector table so providers' embeddings cannot
+be mixed. Only the three built-in sample questions and the bundled fictional
+manual may be sent to Gemini; free-form questions remain available on the Mac.
+Never enable billing or add personal information to this synthetic demo.

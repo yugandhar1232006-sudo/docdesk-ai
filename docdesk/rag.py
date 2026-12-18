@@ -10,7 +10,15 @@ from urllib.parse import urlparse
 
 gateway_token = ContextVar("docdesk_gateway_token", default=None)
 HOSTED = os.getenv("DOCDESK_HOSTED") == "1" or os.getenv("VERCEL") == "1"
-EMBED_MODEL = "openai/text-embedding-3-small" if HOSTED else "mxbai-embed-large:latest"
+GEMINI = HOSTED and os.getenv("DOCDESK_MODEL_PROVIDER") == "gemini"
+EMBED_MODEL = ("gemini-embedding-2" if GEMINI else
+               "openai/text-embedding-3-small" if HOSTED else "mxbai-embed-large:latest")
+PASSAGES_TABLE = "gemini_manual_passages" if GEMINI else "manual_passages"
+DEMO_QUESTIONS = frozenset({
+    "How long does a CSV export link last?",
+    "Where are role changes recorded?",
+    "Can exports be emailed automatically every Friday?",
+})
 DIMENSIONS = 1536 if HOSTED else 1024
 
 NO_EVIDENCE = "I couldn't find support for that in the manual."
@@ -30,7 +38,24 @@ def ollama(path, data, timeout=40):
 
 
 def embed(texts, *, query=False):
-    if HOSTED:
+    if GEMINI:
+        documents = {p["title"] + "\n" + p["body"] for p in MANUAL}
+        allowed = DEMO_QUESTIONS if query else documents
+        if not all(text in allowed for text in texts):
+            raise ValueError("Gemini only accepts fixed fictional demo inputs")
+        vectors = []
+        for text in texts:
+            if query:
+                formatted = f"task: question answering | query: {text}"
+            else:
+                title, body = text.split("\n", 1)
+                formatted = f"title: {title} | text: {body}"
+            result = gemini(EMBED_MODEL, "embedContent", {
+                "content": {"parts": [{"text": formatted}]},
+                "outputDimensionality": DIMENSIONS,
+            })
+            vectors.append(result["embedding"]["values"])
+    elif HOSTED:
         result = gateway("/embeddings", {"model": EMBED_MODEL, "input": texts})
         vectors = [v["embedding"] for v in sorted(result["data"], key=lambda v:v["index"])]
     else:
@@ -56,6 +81,17 @@ def gateway(path, payload):
     request = Request("https://ai-gateway.vercel.sh/v1" + path, data=json.dumps(payload).encode(),
                       headers={"Content-Type":"application/json","Authorization":"Bearer " + key})
     with build_opener(LocalOnly()).open(request, timeout=25) as response:
+        return json.load(response)
+
+
+def gemini(model, action, payload):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("Gemini is not configured")
+    req = Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:{action}",
+                  data=json.dumps(payload).encode(),
+                  headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    with build_opener(LocalOnly()).open(req, timeout=20) as response:
         return json.load(response)
 
 
@@ -90,15 +126,15 @@ def seed():
           PRIMARY KEY(client,bucket))""")
         conn.execute("""CREATE TABLE IF NOT EXISTS docdesk_usage (
             scope TEXT NOT NULL, day BIGINT NOT NULL, calls INT NOT NULL, PRIMARY KEY(scope,day))""")
-        conn.execute(f"""CREATE TABLE IF NOT EXISTS manual_passages(
+        conn.execute(f"""CREATE TABLE IF NOT EXISTS {PASSAGES_TABLE}(
             source_id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
             embedding vector({DIMENSIONS}) NOT NULL)""")
         with conn.cursor() as cur:
-            cur.executemany("""INSERT INTO manual_passages VALUES (%s,%s,%s,%s::vector)
+            cur.executemany(f"""INSERT INTO {PASSAGES_TABLE} VALUES (%s,%s,%s,%s::vector)
                 ON CONFLICT (source_id) DO UPDATE SET title=EXCLUDED.title,
                 body=EXCLUDED.body, embedding=EXCLUDED.embedding""",
                 [(p["id"], p["title"], p["body"], v) for p, v in zip(MANUAL, vectors)])
-        conn.execute("DELETE FROM manual_passages WHERE NOT (source_id = ANY(%s))",
+        conn.execute(f"DELETE FROM {PASSAGES_TABLE} WHERE NOT (source_id = ANY(%s))",
                      ([p["id"] for p in MANUAL],))
 
 
@@ -124,8 +160,8 @@ def reserve_usage(user):
 def retrieve(question):
     query_vector, = embed([question], query=True)
     with connect() as conn:
-        rows = conn.execute("""SELECT source_id, title, body, 1-(embedding <=> %s::vector)
-            FROM manual_passages ORDER BY embedding <=> %s::vector, source_id LIMIT 3""",
+        rows = conn.execute(f"""SELECT source_id, title, body, 1-(embedding <=> %s::vector)
+            FROM {PASSAGES_TABLE} ORDER BY embedding <=> %s::vector, source_id LIMIT 3""",
             (query_vector, query_vector)).fetchall()
     return [dict(id=i, title=t, body=b, similarity=round(float(score), 4)) for i,t,b,score in rows]
 
@@ -162,7 +198,23 @@ def generate(question, passages):
     )
     payload = {"question": question, "sentences": {key:value[1] for key,value in choices.items()}}
     encoded = json.dumps(payload, ensure_ascii=False)
-    if HOSTED:
+    if GEMINI:
+        if question not in DEMO_QUESTIONS:
+            raise ValueError("Gemini only accepts fixed fictional demo questions")
+        exact_passages = {(x["id"], x["title"], x["body"]) for x in MANUAL}
+        if any((x["id"], x["title"], x["body"]) not in exact_passages for x in passages):
+            raise ValueError("Gemini can only read the bundled fictional manual")
+        out = gemini("gemini-3.5-flash-lite", "generateContent", {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": encoded}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0,
+                                 "maxOutputTokens": 128,
+                                 "thinkingConfig": {"thinkingLevel": "MINIMAL"}},
+        })
+        raw = "".join(p.get("text", "") for p in (
+            (out.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+        ) if not p.get("thought"))
+    elif HOSTED:
         result = gateway("/chat/completions", {"model":os.getenv("DOCDESK_GATEWAY_MODEL","openai/gpt-4.1-mini"),
             "messages":[{"role":"system","content":system},{"role":"user","content":encoded}],
             "response_format":{"type":"json_object"},"max_tokens":100,"temperature":0})
