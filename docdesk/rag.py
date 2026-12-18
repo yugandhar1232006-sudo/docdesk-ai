@@ -1,4 +1,5 @@
 """The data flow: manual passages → embeddings → pgvector → local LLM → evidence check."""
+from contextvars import ContextVar
 import json
 import math
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.parse import urlparse
 
+gateway_token = ContextVar("docdesk_gateway_token", default=None)
 HOSTED = os.getenv("DOCDESK_HOSTED") == "1" or os.getenv("VERCEL") == "1"
 EMBED_MODEL = "openai/text-embedding-3-small" if HOSTED else "mxbai-embed-large:latest"
 DIMENSIONS = 1536 if HOSTED else 1024
@@ -48,7 +50,9 @@ def vector_literal(vector):
 
 
 def gateway(path, payload):
-    key = os.environ["AI_GATEWAY_API_KEY"]
+    key = os.getenv("AI_GATEWAY_API_KEY") or os.getenv("VERCEL_OIDC_TOKEN") or gateway_token.get()
+    if not key:
+        raise RuntimeError("Model access is not configured")
     request = Request("https://ai-gateway.vercel.sh/v1" + path, data=json.dumps(payload).encode(),
                       headers={"Content-Type":"application/json","Authorization":"Bearer " + key})
     with build_opener(LocalOnly()).open(request, timeout=25) as response:
@@ -58,11 +62,17 @@ def gateway(path, payload):
 def connect():
     import psycopg
     if HOSTED:
-        url = os.getenv("DOCDESK_DATABASE_URL") or os.environ["DATABASE_URL"]
+        url = os.getenv("DOCDESK_DATABASE_URL") or os.getenv("POSTGRES_URL_NON_POOLING") or os.getenv("POSTGRES_URL") or os.environ["DATABASE_URL"]
         if urlparse(url).scheme not in {"postgres", "postgresql"}:
             raise ValueError("A hosted PostgreSQL URL is required")
-        return psycopg.connect(url, sslmode="require", connect_timeout=4,
-                               options="-c statement_timeout=5000")
+        conn = psycopg.connect(url, sslmode="require", connect_timeout=4)
+        try:
+            conn.execute("SET LOCAL search_path TO docdesk, extensions, public")
+            conn.execute("SET LOCAL statement_timeout TO 5000")
+        except Exception:
+            conn.close()
+            raise
+        return conn
     return psycopg.connect(host="127.0.0.1", port=55477, dbname="docdesk", user="docdesk",
                            password=os.environ["DOCDESK_DB_PASSWORD"], connect_timeout=3,
                            options="-c statement_timeout=5000")
@@ -71,7 +81,10 @@ def connect():
 def seed():
     vectors = embed([p["title"] + "\n" + p["body"] for p in MANUAL])
     with connect() as conn:
-        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        if HOSTED:
+            conn.execute("CREATE SCHEMA IF NOT EXISTS docdesk")
+            conn.execute("REVOKE ALL ON SCHEMA docdesk FROM PUBLIC")
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public")
         conn.execute("""CREATE TABLE IF NOT EXISTS docdesk_login_attempts(
           client TEXT NOT NULL, bucket BIGINT NOT NULL, attempts INT NOT NULL,
           PRIMARY KEY(client,bucket))""")
@@ -152,7 +165,7 @@ def generate(question, passages):
     if HOSTED:
         result = gateway("/chat/completions", {"model":os.getenv("DOCDESK_GATEWAY_MODEL","openai/gpt-4.1-mini"),
             "messages":[{"role":"system","content":system},{"role":"user","content":encoded}],
-            "response_format":{"type":"json_object"},"temperature":0})
+            "response_format":{"type":"json_object"},"max_tokens":100,"temperature":0})
         raw = result["choices"][0]["message"]["content"]
     else:
         result = ollama("/api/generate", {

@@ -68,6 +68,7 @@ fetch("/api/account-options").then(r=>r.json()).then(x=>{
   if(x.mode==="accounts"){
     el("name-label").textContent="Email";
     el("name").type="email";
+    if(x.local_test && !el("sign-in-panel").hidden) statusMessage("Local test: sign-up and reset codes go to the test inbox. Google is not connected.");
   } else {
     el("name-label").textContent="Username";
     if (!el("sign-in-panel").hidden) statusMessage("Mac preview: online accounts are not yet connected.");

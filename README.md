@@ -9,13 +9,9 @@ DocDesk searches five fictional manual sections and shows the exact source sente
 
 ## Cloud setup
 
-Use a **fresh** PostgreSQL database. Set `DOCDESK_DATABASE_URL` to its TLS connection URL, `AI_GATEWAY_API_KEY` to a server-side key, and the three owner sign-in variables below. Never commit these values. Only enable an approved free tier or budget.
+Use a dedicated PostgreSQL database. The Vercel Supabase integration supplies the PostgreSQL URL and publishable Auth key; explicit `DOCDESK_DATABASE_URL`, `DOCDESK_SUPABASE_URL` and `DOCDESK_SUPABASE_KEY` take precedence. Never commit these values or any OAuth secrets. The hosted demo uses Vercel AI Gateway OIDC by default and supports a server-side `AI_GATEWAY_API_KEY` override.
 
-- `DOCDESK_OWNER`: owner username.
-- `DOCDESK_PASSWORD_HASH`: output of `python setup_owner.py` (the program never outputs the plaintext password).
-- `DOCDESK_SESSION_KEY`: output of `python setup_owner.py` (store it securely).
-
-From an environment with those server variables, install dependencies and run `DOCDESK_HOSTED=1 python -m docdesk.rag` once to seed the corpus and sign-in rate-limit table. Deploy this FastAPI project and check signed-out API denial, sign-in, one grounded answer with a citation, one refusal, and sign-out before sharing. A similarity threshold is only a conservative heuristic; it doesn't prove the selected sentence answers the question. Never treat the demo as production-ready without broader evaluation.
+From a securely configured project environment, run `DOCDESK_HOSTED=1 python -m docdesk.rag` once to seed the fictional manual and usage limits in the dedicated `docdesk` schema. The app remains signed-out by default until authentication is configured. Verify hosted sign-in, one citation, no-answer handling, and sign-out before sharing the URL.
 
 ## Account activation (Supabase Auth)
 

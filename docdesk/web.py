@@ -18,7 +18,11 @@ app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    response = await call_next(request)
+    gateway_token = rag.gateway_token.set(request.headers.get("x-vercel-oidc-token") if rag.HOSTED else None)
+    try:
+        response = await call_next(request)
+    finally:
+        rag.gateway_token.reset(gateway_token)
     for k,v in {
         "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer",
         "Cache-Control":"no-store", "X-Frame-Options":"DENY",
@@ -28,7 +32,7 @@ async def protect(request: Request, call_next):
     return response
 
 def same_origin(request):
-    expected = os.environ["DOCDESK_ORIGIN"].rstrip("/") if accounts.enabled() else (
+    expected = accounts.app_origin() if accounts.enabled() else (
         ("https" if rag.HOSTED else request.url.scheme) + "://" + request.url.netloc)
     if request.headers.get("origin") != expected:
         raise HTTPException(403, "Open this page directly and try again.")
@@ -58,7 +62,7 @@ def account_configured():
 
 def cookie(r, name, token, ttl, *, samesite="lax"):
     r.set_cookie(name, token, max_age=ttl, httponly=True,
-                 secure=rag.HOSTED or os.getenv("DOCDESK_ORIGIN","").startswith("https://"),
+                 secure=rag.HOSTED or accounts.app_origin().startswith("https://"),
                  samesite=samesite, path="/")
     return r
 
@@ -92,7 +96,7 @@ def home(request: Request):
 
 @app.get("/api/account-options")
 def account_options():
-    return {"mode":"accounts" if accounts.enabled() else "local_owner"}
+    return {"mode":"accounts" if accounts.enabled() else "local_owner", "local_test":accounts.local_test()}
 
 @app.post("/api/login")
 def login(body: Login, request: Request):
@@ -193,6 +197,8 @@ def change_password(body: NewPassword, request: Request):
 def google_start(request: Request):
     same_origin(request)
     account_configured()
+    if accounts.local_test():
+        raise HTTPException(503,"Test accounts and email are local. Google sign-in requires the hosted configuration.")
     url, verifier = accounts.google()
     return cookie(JSONResponse({"url":url}), PKCE, verifier, 600)
 
