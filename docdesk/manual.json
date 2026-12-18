@@ -1,0 +1,7 @@
+[
+  {"id":"D1","title":"Workspace invitations","body":"Workspace invitation codes expire after 48 hours. A workspace owner can send a new invitation when the previous one expires."},
+  {"id":"D2","title":"CSV exports","body":"Workspace admins can generate a CSV export in Settings → Data. A CSV export link expires 24 hours after it is created."},
+  {"id":"D3","title":"Audit log","body":"Changes to a member's role are recorded in the audit log. Audit log entries are retained for 30 days."},
+  {"id":"D4","title":"Billing receipts","body":"Billing managers can download PDF receipts in Settings → Billing. Receipts become available after a payment is confirmed."},
+  {"id":"D5","title":"Account recovery","body":"A password reset link is valid for 30 minutes. A second reset request makes the previous link invalid."}
+]
