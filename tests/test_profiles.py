@@ -56,6 +56,25 @@ class Profiles(unittest.TestCase):
         self.assertIn("Sign-in history is unavailable right now.", result.text)
         self.assertNotIn("must-not-appear", result.text)
 
+    def test_history_scope_requires_verified_identity_on_all_three_pages(self):
+        self.assertNotIn("data-history-scope", self.client.get("/").text)
+        self.assertEqual(self.client.get("/handbook", follow_redirects=False).status_code, 303)
+        scope = profiles.history_scope(USER_ID)
+        self.assertRegex(scope, r"^[0-9a-f]{64}$")
+        self.assertNotEqual(scope, profiles.history_scope("11111111-1111-4111-8111-111111111111"))
+        self.assertEqual(profiles.history_scope("owner"), "")
+        self.client.cookies.set("dd_account", "synthetic-session")
+        with patch.object(accounts, "call", return_value=SAMPLE), patch.object(
+            profiles, "audit_history", return_value=[]
+        ):
+            for path in ("/", "/handbook", "/profile"):
+                with self.subTest(path=path):
+                    response = self.client.get(path)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(f'data-history-scope="{scope}"', response.text)
+                    self.assertNotIn(USER_ID, response.text)
+                    self.assertIn("no-store", response.headers["Cache-Control"])
+
     def test_query_is_bound_to_actor_and_returns_timestamps_only(self):
         con = MagicMock()
         con.__enter__.return_value = con

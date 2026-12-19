@@ -1,10 +1,19 @@
 """Present only verified account details and sign-in times for that account."""
 from datetime import datetime, timezone
+from hashlib import sha256
 import re
 
 from . import rag
 
-PROFILE_PLACEHOLDERS = re.compile(r"@@(ACCOUNT_NAME|ACCOUNT_EMAIL|ACCOUNT_CREATED|ACCOUNT_LAST_SIGN_IN|ACCOUNT_HISTORY)@@")
+PROFILE_PLACEHOLDERS = re.compile(r"@@(ACCOUNT_NAME|ACCOUNT_EMAIL|ACCOUNT_CREATED|ACCOUNT_LAST_SIGN_IN|ACCOUNT_HISTORY|ACCOUNT_HISTORY_SCOPE)@@")
+
+
+def history_scope(user_id):
+    if not isinstance(user_id, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", user_id
+    ):
+        return ""
+    return sha256(("docdesk-question-history-v1:" + user_id).encode()).hexdigest()
 
 
 def clean_string(value):

@@ -1,4 +1,5 @@
-"use strict";
+import {browserQuestionHistory} from "./question-history.mjs";
+const questionHistory = browserQuestionHistory();
 const $ = (id) => document.getElementById(id);
 const examples = ["How long does a CSV export link last?", "Where are role changes recorded?", "Can exports be emailed automatically every Friday?"];
 for (const q of examples) {
@@ -38,6 +39,7 @@ $("ask").addEventListener("submit", async e => {
   e.preventDefault();
   const q = $("question").value.trim();
   if (!q) { $("status").textContent = "QUESTION REQUIRED"; $("question").focus(); return; }
+  questionHistory.record(q, "Sample handbook");
   $("run").disabled = true;
   $("status").textContent = "WORKING";
   $("answer").textContent = "Checking the manual…";

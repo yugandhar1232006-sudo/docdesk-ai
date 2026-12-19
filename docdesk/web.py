@@ -99,15 +99,27 @@ class Question(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     retrieval_only: bool = False
 
+def workspace_page(name, account=None):
+    path = STATIC.parent / "templates" / name
+    scope = profiles.history_scope(account.get("id")) if account else ""
+    if not scope:
+        return FileResponse(path)
+    template = path.read_text(encoding="utf-8")
+    return HTMLResponse(template.replace("<body>", f'<body data-history-scope="{scope}">', 1))
+
+
 @app.get("/")
 def home(request: Request):
-    return FileResponse(STATIC.parent / "templates" / ("workspace.html" if get_user(request) else "login.html"))
+    account = get_account(request)
+    allowed = account or (not accounts.enabled() and get_user(request))
+    return workspace_page("workspace.html" if allowed else "login.html", account)
 
 @app.get("/handbook")
 def handbook_page(request: Request):
-    if not get_user(request):
+    account = get_account(request)
+    if not account and (accounts.enabled() or not get_user(request)):
         return RedirectResponse("/", status_code=303)
-    return FileResponse(STATIC.parent / "templates" / "index.html")
+    return workspace_page("index.html", account)
 
 @app.get("/profile")
 def profile_page(request: Request):
@@ -138,6 +150,7 @@ def profile_page(request: Request):
         "ACCOUNT_CREATED": escape(profiles.display_date(profile["created_at"])),
         "ACCOUNT_LAST_SIGN_IN": escape(profiles.display_date(profile["last_sign_in_at"])),
         "ACCOUNT_HISTORY": history,
+        "ACCOUNT_HISTORY_SCOPE": profiles.history_scope(account.get("id")),
     }
     template = (STATIC.parent / "templates" / "profile.html").read_text(encoding="utf-8")
     # Substitute once so text from profile metadata is never interpreted as a template token.

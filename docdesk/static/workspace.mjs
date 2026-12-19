@@ -1,4 +1,6 @@
 import {indexSources, search} from "./retrieval.mjs";
+import {browserQuestionHistory} from "./question-history.mjs";
+const questionHistory = browserQuestionHistory();
 const $=id=>document.getElementById(id);
 const MAX_FILES=5, MAX_PAGES=100, MAX_BYTES=10*1024*1024, MAX_TEXT=220000;
 const app={sources:[],index:indexSources([]),reading:false};
@@ -112,6 +114,7 @@ $("ask").addEventListener("submit",event=>{
   event.preventDefault();
   const question=$("question").value.trim();
   if(!question || !app.index.rows.length)return;
+  questionHistory.record(question, "Document workspace");
   const result=search(app.index,question);
   $("answer-label").textContent=result.answer?"MATCHING EXCERPT":"NOT ENOUGH EVIDENCE";
   $("answer").textContent=result.answer?.quote ?? "I couldn’t find a passage in your sources with enough evidence to answer that. Try the terms used in the file.";
