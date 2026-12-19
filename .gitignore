@@ -3,3 +3,6 @@
 .vercel/
 __pycache__/
 *.log
+
+frontend/node_modules/
+docdesk/static/pdf/

@@ -92,7 +92,13 @@ class Question(BaseModel):
 
 @app.get("/")
 def home(request: Request):
-    return FileResponse(STATIC.parent / "templates" / ("index.html" if get_user(request) else "login.html"))
+    return FileResponse(STATIC.parent / "templates" / ("workspace.html" if get_user(request) else "login.html"))
+
+@app.get("/handbook")
+def handbook_page(request: Request):
+    if not get_user(request):
+        return RedirectResponse("/", status_code=303)
+    return FileResponse(STATIC.parent / "templates" / "index.html")
 
 @app.get("/privacy")
 def privacy():

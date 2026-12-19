@@ -7,3 +7,5 @@ local-account-test/
 tests/
 compose.yaml
 *.log
+
+frontend/node_modules/

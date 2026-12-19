@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocDesk | Your Documents</title>
+<link rel="stylesheet" href="/assets/app.css">
+<script type="module" src="/assets/workspace.mjs"></script>
+</head>
+<body>
+<header><div class="bar"><a href="/" class="brand">DocDesk</a><div class="nav-actions"><a class="quiet" href="/handbook">Sample handbook</a><button id="out" class="quiet" type="button">Sign out</button></div></div></header>
+<main>
+<section class="intro"><p class="eyebrow">Your document workspace</p><h1>Ask your own documents</h1><p>Add a file, ask a question, and check the original passage. Your files and questions stay in this browser tab.</p></section>
+<section class="card source-box" aria-labelledby="sources-title">
+<div class="source-head"><h2 id="sources-title">1. Add your sources</h2><span id="source-count" class="tag">0 / 5 files</span></div>
+<label for="source-files">Select source files</label>
+<input id="source-files" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" multiple aria-describedby="file-help">
+<p class="muted" id="file-help">Text-based PDF, TXT, or Markdown. Up to five files, 10 MB each. Scanned PDFs need a text copy.</p>
+<p id="file-status" role="status"></p><ul id="file-list"></ul><button id="clear-all" type="button" class="quiet" hidden>Clear all sources</button>
+</section>
+<section class="work evidence" aria-label="Document questions">
+<article class="card"><h2>2. Ask a question</h2><form id="ask">
+<label for="question">Your question</label><textarea id="question" required maxlength="500" placeholder="Ask something covered by your sources." disabled></textarea>
+<button id="run" type="submit" disabled>Find answer</button></form></article>
+<article class="card result"><p id="answer-label" class="eyebrow" role="status">AWAITING QUESTION</p><h2>Answer from your sources</h2><blockquote id="answer">Your matching excerpt will appear here.</blockquote><p class="source-citation" id="citation"></p></article>
+</section>
+<section class="card evidence"><h2>Other related passages</h2><p class="muted">Related excerpts are not always answers. Check the original source.</p><div id="passages"></div></section>
+</main><footer>DocDesk · Your files are cleared when you reload or leave this page. · <a href="/privacy">Privacy</a></footer>
+</body></html>

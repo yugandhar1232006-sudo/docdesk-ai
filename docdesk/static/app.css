@@ -17,3 +17,10 @@ h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal;letter-spac
 .login-links{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}
 .login-card .text-button{display:block;width:auto;background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:3px;border:0;border-radius:0;padding:4px 0;margin-top:6px;font-size:.87rem;text-align:left}
 .login-card .helper{font-size:.87rem;margin:4px 0 0}.login-card #login-status{margin-top:12px;font-size:.9rem}
+.source-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.source-box label{display:block;font-weight:700;margin:12px 0 6px}
+.source-box input{font:inherit;max-width:100%;color:var(--ink)}
+.source-box input::file-selector-button{font:inherit;padding:7px 11px;margin-right:9px;border:1px solid var(--line);border-radius:5px;background:var(--soft);color:var(--accent);cursor:pointer}
+.source-box ul{padding:0;list-style:none}.source-box li{display:flex;gap:8px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+blockquote{border-left:3px solid var(--accent);margin:14px 0;padding-left:12px;overflow-wrap:anywhere}
+.source-citation{color:var(--accent);font-weight:700;font-size:.86rem;overflow-wrap:anywhere}#file-status:empty,#citation:empty{display:none}

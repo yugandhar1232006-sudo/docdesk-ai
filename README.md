@@ -36,3 +36,9 @@ Never enable billing or add personal information to this synthetic demo.
 ## Hosted custom questions
 
 After Google sign-in, ask about the fictional manual in your own words. Only the three exact samples run pgvector retrieval and Gemini. Other questions use a local, conservative handbook lookup on the app server: it returns a verbatim cited answer for covered intents and abstains on unknown or ambiguous questions. Custom wording is not sent to a model provider. The separate Mac/Ollama path still supports open-ended local RAG.
+
+## Your-document workspace
+
+After Google sign-in, select up to five PDFs with selectable text, TXT, or Markdown files (10 MB each; 100 pages per PDF). The browser builds a keyword index and returns matching verbatim excerpts with a filename and page or line citation. It abstains without enough evidence. This default workspace is not generative and does not upload documents or questions. Data is cleared on navigation or refresh. The optional sample handbook is still available separately.
+
+For local PDF support, run `sh scripts/build-browser-assets.sh` from the repository before starting FastAPI. The script installs pinned PDF.js assets and includes their license.
