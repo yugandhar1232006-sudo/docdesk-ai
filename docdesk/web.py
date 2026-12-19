@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import accounts, auth, rag
+from . import accounts, auth, handbook, rag
 
 STATIC = Path(__file__).parent / "static"
 APP_TOKEN = "dd_account"
@@ -93,6 +93,14 @@ class Question(BaseModel):
 @app.get("/")
 def home(request: Request):
     return FileResponse(STATIC.parent / "templates" / ("index.html" if get_user(request) else "login.html"))
+
+@app.get("/privacy")
+def privacy():
+    return FileResponse(STATIC.parent / "templates" / "privacy.html")
+
+@app.get("/demo-terms")
+def demo_terms():
+    return FileResponse(STATIC.parent / "templates" / "demo-terms.html")
 
 @app.get("/api/account-options")
 def account_options():
@@ -232,7 +240,7 @@ def logout(request: Request):
 
 @app.get("/api/sources",dependencies=[Depends(signed_in)])
 def sources():
-    return {"sources": rag.MANUAL, "sample_questions_only": rag.GEMINI}
+    return {"sources": rag.MANUAL, "sample_questions_only": False, "private_handbook_search": rag.GEMINI}
 
 @app.post("/api/ask")
 def ask(body: Question, request: Request, user: str = Depends(signed_in)):
@@ -241,13 +249,14 @@ def ask(body: Question, request: Request, user: str = Depends(signed_in)):
     if not q:
         raise HTTPException(422, "Type a question first.")
     if rag.GEMINI and q not in rag.DEMO_QUESTIONS:
-        raise HTTPException(422, "This hosted demo accepts only the three sample questions shown.")
+        return handbook.ask(q, rag.MANUAL, retrieval_only=body.retrieval_only)
     try:
         if rag.HOSTED and not rag.reserve_usage(user):
             raise HTTPException(429, "DocDesk has reached its daily question limit.")
-        return rag.ask(q, with_answer=not (
+        result = rag.ask(q, with_answer=not (
             body.retrieval_only or os.environ.get("DOCDESK_RETRIEVAL_ONLY") == "1"
         ))
+        return dict(result, mode="gemini_sample" if rag.GEMINI else "local_model")
     except HTTPException:
         raise
     except Exception:

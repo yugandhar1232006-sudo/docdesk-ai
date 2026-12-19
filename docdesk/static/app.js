@@ -29,10 +29,8 @@ function render(container, passages, prefix){
 fetch("/api/sources").then(r => { if (!r.ok) throw Error(); return r.json(); })
   .then(data => {
     render($("manual"), data.sources, "manual-");
-    if (data.sample_questions_only) {
+    if (data.private_handbook_search) {
       $("sample-question-note").hidden = false;
-      $("question").readOnly = true;
-      $("question").placeholder = "Choose one of the examples below.";
     }
   })
   .catch(() => { $("manual").textContent = "The manual could not be loaded."; });
@@ -44,6 +42,7 @@ $("ask").addEventListener("submit", async e => {
   $("status").textContent = "WORKING";
   $("answer").textContent = "Checking the manual…";
   $("citation").hidden = true;
+  $("mode").hidden = true;
   $("passages").replaceChildren();
   try {
     const r = await fetch("/api/ask", {
@@ -52,6 +51,10 @@ $("ask").addEventListener("submit", async e => {
     });
     const data=await r.json();
     if (!r.ok) throw Error(typeof data.detail === "string" ? data.detail : "Question could not be processed.");
+    if (data.mode) {
+      $("mode").textContent = {handbook_search:"Handbook search · no external model",gemini_sample:"Live Gemini sample",local_model:"Local model"}[data.mode] || "";
+      $("mode").hidden = !$("mode").textContent;
+    }
     $("status").textContent = {answered:"SOURCE FOUND", insufficient:"NOT ENOUGH EVIDENCE", retrieval_only:"RETRIEVAL ONLY"}[data.status] || "DONE";
     $("answer").textContent = data.answer ?? "Generation was skipped. Inspect the ranked passages below.";
     render($("passages"), data.passages, "source-");

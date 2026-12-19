@@ -20,7 +20,7 @@ The Mac can still use its local owner login. Vercel fails closed until managed a
 1. Create or select a dedicated Supabase project with email/password enabled and **Confirm email** on. Add `DOCDESK_SUPABASE_URL`, `DOCDESK_SUPABASE_KEY` (publishable/anon key) and `DOCDESK_ORIGIN` (the exact Vercel HTTPS URL) to Vercel. Use a separate Auth project from real college data.
 2. Change the **Confirm signup** and **Reset password** email templates to display `{{ .Token }}` (the one-time code) instead of a link. The user types the code into DocDesk. Configure a verified SMTP sender before opening account creation beyond the project's restricted default recipients. Preserve Supabase Auth rate limits.
 3. Enable the Google provider and configure Google's OAuth client ID and secret **in Supabase**, not in GitHub. In Google Cloud, authorize the Supabase callback `https://<project-ref>.supabase.co/auth/v1/callback`. In Supabase redirect allowlist, allow the exact `https://<docdesk-host>/auth/google/callback`. Add your Gmail account as a Google test user if the consent app is in testing.
-4. Verify all three flows with a test account before sending the public URL. The browser receives only HTTP-only, short-lived access cookies; expired sessions require sign-in again. Hosted questions are limited to 10 per account and 50 total per UTC day, in addition to the model provider's spend controls.
+4. Verify all three flows with a test account before sending the public URL. The browser receives only HTTP-only, short-lived access cookies; expired sessions require sign-in again. Hosted model calls are limited to 10 per account and 50 total per UTC day, in addition to the model provider's spend controls.
 
 Official references: [Supabase password auth](https://supabase.com/docs/guides/auth/passwords), [email templates](https://supabase.com/docs/guides/auth/auth-email-templates), [Google provider](https://supabase.com/docs/guides/auth/social-login/auth-google).
 
@@ -32,3 +32,7 @@ seed step. Gemini uses a separate vector table so providers' embeddings cannot
 be mixed. Only the three built-in sample questions and the bundled fictional
 manual may be sent to Gemini; free-form questions remain available on the Mac.
 Never enable billing or add personal information to this synthetic demo.
+
+## Hosted custom questions
+
+After Google sign-in, ask about the fictional manual in your own words. Only the three exact samples run pgvector retrieval and Gemini. Other questions use a local, conservative handbook lookup on the app server: it returns a verbatim cited answer for covered intents and abstains on unknown or ambiguous questions. Custom wording is not sent to a model provider. The separate Mac/Ollama path still supports open-ended local RAG.

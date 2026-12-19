@@ -15,7 +15,7 @@
 <article class="card">
 <h2>Ask a question</h2>
 <form id="ask">
-<p id="sample-question-note" class="muted" hidden>This online demo sends only the three sample questions below to Gemini. Choose an example to try it.</p>
+<p id="sample-question-note" class="muted" hidden>Type your own question or try a sample. Typed questions use handbook search. The three exact samples use the live Gemini pipeline.</p>
 <label for="question">Your question</label>
 <textarea id="question" required maxlength="500" placeholder="How long does a CSV export link last?"></textarea>
 <div class="actions"><label class="toggle"><input id="trace" type="checkbox"> Retrieval only</label><button type="submit" id="run">Run question</button></div>
@@ -23,6 +23,7 @@
 <h3>Try a question</h3><div id="examples" class="examples"></div>
 </article>
 <article class="card result">
+<p id="mode" class="muted" hidden></p>
 <p id="status" class="eyebrow" aria-live="polite">AWAITING QUESTION</p>
 <h2>Answer</h2><p id="answer">Your answer and its source will appear here.</p>
 <a id="citation" class="citation" hidden></a>
@@ -30,7 +31,7 @@
 </section>
 <section class="card evidence" aria-labelledby="retrieval-heading">
 <div class="section-head"><div><p class="eyebrow">Under the answer</p><h2 id="retrieval-heading">Passages consulted</h2></div></div>
-<p class="muted">A high similarity score means a passage is related, not that it answers the question.</p>
+<p class="muted">Related passages and high similarity scores don’t necessarily contain the answer.</p>
 <div id="passages"><p class="muted">Matching passages will appear here.</p></div>
 </section>
 <details class="card"><summary>Browse the fictional manual</summary><div id="manual" class="manual"></div></details>
