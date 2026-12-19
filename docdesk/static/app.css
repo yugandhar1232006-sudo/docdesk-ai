@@ -24,3 +24,9 @@ h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal;letter-spac
 .source-box ul{padding:0;list-style:none}.source-box li{display:flex;gap:8px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 blockquote{border-left:3px solid var(--accent);margin:14px 0;padding-left:12px;overflow-wrap:anywhere}
 .source-citation{color:var(--accent);font-weight:700;font-size:.86rem;overflow-wrap:anywhere}#file-status:empty,#citation:empty{display:none}
+.profile-link{padding:6px 3px;text-underline-offset:3px}
+.nav-actions{flex-wrap:wrap;justify-content:flex-end}
+.profile-grid{align-items:start}
+.profile-details{margin:16px 0 0}.profile-details>div{padding:10px 0;border-top:1px solid var(--line)}
+.profile-details dt{font-size:.82rem;font-weight:700;color:var(--muted)}.profile-details dd{margin:0;overflow-wrap:anywhere}
+.profile-history{padding-left:1.5em;margin-bottom:0}.profile-history li{padding:5px 0;overflow-wrap:anywhere}

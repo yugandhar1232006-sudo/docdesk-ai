@@ -1,12 +1,13 @@
 """Owner preview on localhost; managed email and Google accounts when configured."""
 import os
+from html import escape
 from pathlib import Path
 from fastapi import FastAPI, Request, HTTPException, Depends
-from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from . import accounts, auth, handbook, rag
+from . import accounts, auth, handbook, profiles, rag
 
 STATIC = Path(__file__).parent / "static"
 APP_TOKEN = "dd_account"
@@ -37,18 +38,26 @@ def same_origin(request):
     if request.headers.get("origin") != expected:
         raise HTTPException(403, "Open this page directly and try again.")
 
+def get_account(request: Request):
+    if not accounts.enabled():
+        return None
+    token = request.cookies.get(APP_TOKEN)
+    if not token:
+        return None
+    try:
+        user = accounts.call("/user", token=token, method="GET")
+        if isinstance(user, dict) and user.get("id") and user.get("email_confirmed_at"):
+            return user
+    except accounts.ProviderError:
+        pass
+    return None
+
 def get_user(request: Request):
     if accounts.enabled():
-        token = request.cookies.get(APP_TOKEN)
-        if token:
-            try:
-                user = accounts.call("/user", token=token, method="GET")
-                if user.get("id") and user.get("email_confirmed_at"):
-                    return str(user["id"])
-            except accounts.ProviderError:
-                pass
-        return None
+        account = get_account(request)
+        return str(account["id"]) if account else None
     return "owner" if not rag.HOSTED and auth.valid(request.cookies.get(auth.COOKIE)) else None
+
 
 def signed_in(request: Request):
     user = get_user(request)
@@ -99,6 +108,47 @@ def handbook_page(request: Request):
     if not get_user(request):
         return RedirectResponse("/", status_code=303)
     return FileResponse(STATIC.parent / "templates" / "index.html")
+
+@app.get("/profile")
+def profile_page(request: Request):
+    account = get_account(request)
+    if not account:
+        if not accounts.enabled() and get_user(request) == "owner":
+            return HTMLResponse(
+                '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Profile | DocDesk</title>'
+                '<link rel="stylesheet" href="/assets/app.css"></head><body><main><section class="intro">'
+                '<h1>Profile</h1><p>This offline owner preview does not have a managed account or sign-in history.</p>'
+                '<p><a href="/">Back to workspace</a></p></section></main></body></html>'
+            )
+        return RedirectResponse("/", status_code=303)
+    profile = profiles.for_user(account)
+    date_items = "".join(
+        f'<li><time datetime="{escape(stamp, quote=True)}">{escape(profiles.display_date(stamp))}</time></li>'
+        for stamp in profile["sign_ins"]
+    )
+    if date_items:
+        history = '<ol class="profile-history">' + date_items + '</ol>'
+    elif profile["history_available"]:
+        history = '<p class="muted">No sign-ins have been recorded yet.</p>'
+    else:
+        history = '<p class="muted">Sign-in history is unavailable right now.</p>'
+    replacements = {
+        "ACCOUNT_NAME": escape(profile["name"] or "Not provided by your sign-in provider"),
+        "ACCOUNT_EMAIL": escape(profile["email"] or "Not provided by your sign-in provider"),
+        "ACCOUNT_CREATED": escape(profiles.display_date(profile["created_at"])),
+        "ACCOUNT_LAST_SIGN_IN": escape(profiles.display_date(profile["last_sign_in_at"])),
+        "ACCOUNT_HISTORY": history,
+    }
+    template = (STATIC.parent / "templates" / "profile.html").read_text(encoding="utf-8")
+    # Substitute once so text from profile metadata is never interpreted as a template token.
+    return HTMLResponse(profiles.PROFILE_PLACEHOLDERS.sub(lambda item: replacements[item.group(1)], template))
+
+@app.get("/api/profile")
+def profile_api(request: Request):
+    account = get_account(request)
+    if not account:
+        raise HTTPException(401, "Sign in to view your profile.")
+    return profiles.for_user(account)
 
 @app.get("/privacy")
 def privacy():
