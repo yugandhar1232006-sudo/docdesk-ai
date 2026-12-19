@@ -53,7 +53,8 @@ class Profiles(unittest.TestCase):
             result = self.client.get("/profile")
         self.assertEqual(result.status_code, 200)
         self.assertIn("&lt;Test Reader&gt; @@ACCOUNT_EMAIL@@", result.text)
-        self.assertIn("Sign-in history is unavailable right now.", result.text)
+        self.assertIn("Older sign-in history is unavailable right now.", result.text)
+        self.assertIn("19 Dec 2026, 02:00 UTC", result.text)
         self.assertNotIn("must-not-appear", result.text)
 
     def test_history_scope_requires_verified_identity_on_all_three_pages(self):
@@ -74,6 +75,47 @@ class Profiles(unittest.TestCase):
                     self.assertIn(f'data-history-scope="{scope}"', response.text)
                     self.assertNotIn(USER_ID, response.text)
                     self.assertIn("no-store", response.headers["Cache-Control"])
+
+    def test_profile_records_and_reads_only_current_account_sign_ins(self):
+        con = MagicMock()
+        con.__enter__.return_value = con
+        con.execute.return_value.fetchall.return_value = [(datetime(2026, 12, 19, 2, tzinfo=timezone.utc),)]
+        self.client.cookies.set("dd_account", "test-session")
+        with patch.object(rag, "HOSTED", True), patch.object(rag, "connect", return_value=con), patch.object(
+            accounts, "call", return_value=SAMPLE
+        ):
+            result = self.client.get("/api/profile", params={"id": "other-account"})
+        self.assertEqual(result.json()["sign_ins"], ["2026-12-19T02:00:00+00:00"])
+        self.assertTrue(result.json()["history_available"])
+        (seed, seed_args), (select, select_args) = (c.args for c in con.execute.call_args_list)
+        self.assertIn("ON CONFLICT (owner_id, signed_in_at) DO NOTHING", seed)
+        self.assertEqual(seed_args, (USER_ID, SAMPLE["last_sign_in_at"]))
+        self.assertIn("WHERE owner_id = %s ORDER BY signed_in_at DESC LIMIT 15", select)
+        self.assertEqual(select_args, (USER_ID,))
+
+    def test_successful_password_login_records_provider_timestamp_but_survives_db_failure(self):
+        exchange = {"access_token": "provider-token-aaaaaaa", "user": SAMPLE}
+        with patch.object(rag, "HOSTED", True), patch.object(rag, "connect", side_effect=RuntimeError) as db, patch.object(
+            accounts, "app_origin", return_value="https://docdesk-test.vercel.app"
+        ), patch.object(accounts, "call", return_value=exchange):
+            result = self.client.post("/api/login", headers={"Origin": "https://docdesk-test.vercel.app"},
+                                      json={"name": "reader@example.test", "password": "test-password"})
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("HttpOnly", result.headers["Set-Cookie"])
+        db.assert_called_once()
+
+    def test_google_callback_verifies_thin_exchange_before_recording(self):
+        token = "provider-token-aaaaaaa"
+        self.client.cookies.set("dd_google_flow", "v" * 43)
+        with patch.object(rag, "HOSTED", True), patch.object(
+            accounts, "call", side_effect=[{"access_token": token}, SAMPLE]
+        ) as provider, patch.object(profiles, "record_sign_in") as record:
+            result = self.client.get("/auth/google/callback?code=synthetic", follow_redirects=False)
+        self.assertEqual(result.status_code, 303)
+        self.assertEqual(result.headers["Location"], "/")
+        self.assertEqual(provider.call_args.args, ("/user",))
+        self.assertEqual(provider.call_args.kwargs, {"token": token, "method": "GET"})
+        record.assert_called_once_with(SAMPLE)
 
     def test_query_is_bound_to_actor_and_returns_timestamps_only(self):
         con = MagicMock()

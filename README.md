@@ -11,6 +11,8 @@ DocDesk searches five fictional manual sections and shows the exact source sente
 
 Use a dedicated PostgreSQL database. The Vercel Supabase integration supplies the PostgreSQL URL and publishable Auth key; explicit `DOCDESK_DATABASE_URL`, `DOCDESK_SUPABASE_URL` and `DOCDESK_SUPABASE_KEY` take precedence. Never commit these values or any OAuth secrets. The hosted demo uses Vercel AI Gateway OIDC by default and supports a server-side `AI_GATEWAY_API_KEY` override.
 
+For private profile sign-in history, apply `sql/profile_sign_ins.sql` once in the dedicated DocDesk Supabase project. The server's database role must be able to read and insert records in this table; do not grant table access to browser roles.
+
 From a securely configured project environment, run `DOCDESK_HOSTED=1 python -m docdesk.rag` once to seed the fictional manual and usage limits in the dedicated `docdesk` schema. The app remains signed-out by default until authentication is configured. Verify hosted sign-in, one citation, no-answer handling, and sign-out before sharing the URL.
 
 ## Account activation (Supabase Auth)

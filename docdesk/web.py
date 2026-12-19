@@ -38,19 +38,32 @@ def same_origin(request):
     if request.headers.get("origin") != expected:
         raise HTTPException(403, "Open this page directly and try again.")
 
-def get_account(request: Request):
-    if not accounts.enabled():
-        return None
-    token = request.cookies.get(APP_TOKEN)
-    if not token:
-        return None
+def confirmed_account(user):
+    return isinstance(user, dict) and user.get("id") and user.get("email_confirmed_at")
+
+
+def verified_account(token):
     try:
         user = accounts.call("/user", token=token, method="GET")
-        if isinstance(user, dict) and user.get("id") and user.get("email_confirmed_at"):
-            return user
+        return user if confirmed_account(user) else None
     except accounts.ProviderError:
-        pass
-    return None
+        return None
+
+
+def get_account(request: Request):
+    token = request.cookies.get(APP_TOKEN)
+    return verified_account(token) if token and accounts.enabled() else None
+
+
+def record_login(exchange, token):
+    if not rag.HOSTED:
+        return
+    # This user object is returned by the successful Supabase token exchange,
+    # not by the browser. /user is the verified fallback for lean responses.
+    user = exchange.get("user")
+    if not confirmed_account(user) or not profiles.iso_timestamp(user.get("last_sign_in_at")):
+        user = verified_account(token)
+    profiles.record_sign_in(user)
 
 def get_user(request: Request):
     if accounts.enabled():
@@ -140,6 +153,8 @@ def profile_page(request: Request):
     )
     if date_items:
         history = '<ol class="profile-history">' + date_items + '</ol>'
+        if not profile["history_available"]:
+            history += '<p class="muted">Older sign-in history is unavailable right now.</p>'
     elif profile["history_available"]:
         history = '<p class="muted">No sign-ins have been recorded yet.</p>'
     else:
@@ -180,8 +195,10 @@ def login(body: Login, request: Request):
     same_origin(request)
     if accounts.enabled():
         try:
-            token, ttl = accounts.access(accounts.call("/token?grant_type=password",
-                {"email":body.name.strip(), "password":body.password}))
+            exchange = accounts.call("/token?grant_type=password",
+                {"email":body.name.strip(), "password":body.password})
+            token, ttl = accounts.access(exchange)
+            record_login(exchange, token)
             return cookie(JSONResponse({"ok":True}), APP_TOKEN, token, ttl)
         except accounts.ProviderError as e:
             if e.status >= 500:
@@ -286,10 +303,12 @@ def google_callback(request: Request, code: str = ""):
     if not (accounts.enabled() and verifier and 0 < len(code) <= 256 and 43 <= len(verifier) <= 128):
         return remove_cookie(failed, PKCE)
     try:
-        token, ttl = accounts.access(accounts.call("/token?grant_type=pkce", {
-            "auth_code":code, "code_verifier":verifier}))
+        exchange = accounts.call("/token?grant_type=pkce", {
+            "auth_code":code, "code_verifier":verifier})
+        token, ttl = accounts.access(exchange)
     except accounts.ProviderError:
         return remove_cookie(failed, PKCE)
+    record_login(exchange, token)
     r = cookie(RedirectResponse("/",status_code=303), APP_TOKEN, token, ttl)
     return remove_cookie(r, PKCE)
 
