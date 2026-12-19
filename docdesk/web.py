@@ -112,13 +112,26 @@ class Question(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     retrieval_only: bool = False
 
+def template_text(name):
+    return (STATIC.parent / "templates" / name).read_text(encoding="utf-8")
+
+
+def profile_fields(replacements):
+    return profiles.PROFILE_PLACEHOLDERS.sub(
+        lambda item: replacements.get(item.group(1), ""), template_text("profile-fields.html")
+    )
+
+
 def workspace_page(name, account=None):
-    path = STATIC.parent / "templates" / name
+    if name == "login.html":
+        return FileResponse(STATIC.parent / "templates" / name)
     scope = profiles.history_scope(account.get("id")) if account else ""
-    if not scope:
-        return FileResponse(path)
-    template = path.read_text(encoding="utf-8")
-    return HTMLResponse(template.replace("<body>", f'<body data-history-scope="{scope}">', 1))
+    dialog = template_text("profile-dialog.html").replace(
+        "@@PROFILE_FIELDS@@", profile_fields({"PROFILE_FIELDS_STATE": " hidden"}), 1
+    )
+    return HTMLResponse(template_text(name)
+        .replace("<body>", f'<body data-history-scope="{scope}">', 1)
+        .replace("@@PROFILE_DIALOG@@", dialog, 1))
 
 
 @app.get("/")
@@ -167,8 +180,10 @@ def profile_page(request: Request):
         "ACCOUNT_HISTORY": history,
         "ACCOUNT_HISTORY_SCOPE": profiles.history_scope(account.get("id")),
     }
-    template = (STATIC.parent / "templates" / "profile.html").read_text(encoding="utf-8")
-    # Substitute once so text from profile metadata is never interpreted as a template token.
+    template = template_text("profile.html")
+    # Fill the full template once so account metadata can never become a template token.
+    template = template.replace("@@PROFILE_FIELDS@@", template_text("profile-fields.html"), 1)
+    replacements["PROFILE_FIELDS_STATE"] = ""
     return HTMLResponse(profiles.PROFILE_PLACEHOLDERS.sub(lambda item: replacements[item.group(1)], template))
 
 @app.get("/api/profile")
@@ -176,7 +191,7 @@ def profile_api(request: Request):
     account = get_account(request)
     if not account:
         raise HTTPException(401, "Sign in to view your profile.")
-    return profiles.for_user(account)
+    return {**profiles.for_user(account), "history_scope": profiles.history_scope(account.get("id"))}
 
 @app.get("/privacy")
 def privacy():

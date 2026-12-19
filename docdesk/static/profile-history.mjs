@@ -6,7 +6,7 @@ const clear = document.getElementById("clear-questions");
 const status = document.getElementById("question-history-status");
 const list = document.getElementById("question-history-list");
 
-function render(failed = false) {
+export function renderQuestionHistory(failed = false) {
   const state = history.read();
   toggle.disabled = !state;
   toggle.checked = Boolean(state?.enabled);
@@ -31,7 +31,7 @@ function render(failed = false) {
   }
 }
 
-toggle.addEventListener("change", () => render(!history.enable(toggle.checked)));
-clear.addEventListener("click", () => render(!history.clear()));
-window.addEventListener("storage", () => render());
-render();
+toggle.addEventListener("change", () => renderQuestionHistory(!history.enable(toggle.checked)));
+clear.addEventListener("click", () => renderQuestionHistory(!history.clear()));
+window.addEventListener("storage", () => renderQuestionHistory());
+renderQuestionHistory();

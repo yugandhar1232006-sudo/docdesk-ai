@@ -9,32 +9,7 @@
 <header><div class="bar"><a href="/" class="brand">DocDesk</a><div class="nav-actions"><a href="/" class="quiet profile-link">Workspace</a><span class="tag">Private account</span></div></div></header>
 <main>
 <section class="intro"><p class="eyebrow">Account settings</p><h1>Profile</h1><p>Your account details and recent sign-in activity.</p></section>
-<div class="work profile-grid">
-<section class="card" aria-labelledby="details-title">
-<h2 id="details-title">Account details</h2>
-<dl class="profile-details">
-<div><dt>Name</dt><dd>@@ACCOUNT_NAME@@</dd></div>
-<div><dt>Email</dt><dd>@@ACCOUNT_EMAIL@@</dd></div>
-<div><dt>Account created</dt><dd>@@ACCOUNT_CREATED@@</dd></div>
-<div><dt>Last sign-in</dt><dd>@@ACCOUNT_LAST_SIGN_IN@@</dd></div>
-</dl>
-</section>
-<section class="card" aria-labelledby="history-title">
-<h2 id="history-title">Sign-in history</h2>
-<p class="muted">Up to 15 successful sign-ins retained for your account. Times are shown in UTC.</p>
-@@ACCOUNT_HISTORY@@
-</section>
-<section class="card profile-search" aria-labelledby="search-title">
-<h2 id="search-title">Search history</h2>
-<p class="muted">Off by default. If enabled, recent questions from your document workspace and the sample handbook are saved for this account in this browser only. Files and answers aren't saved as history. Leave this off on shared devices.</p>
-<div class="profile-search-actions">
-<label><input id="save-questions" type="checkbox" disabled> Save my questions in this browser</label>
-<button id="clear-questions" class="quiet" type="button" disabled>Clear history</button>
-</div>
-<p id="question-history-status" class="muted" role="status">Search history is off.</p>
-<ol id="question-history-list" class="profile-history"></ol>
-</section>
-</div>
+@@PROFILE_FIELDS@@
 </main>
 <footer>DocDesk · <a href="/privacy">Privacy</a></footer>
 </body>

@@ -43,6 +43,7 @@ class Profiles(unittest.TestCase):
             audit.assert_called_once_with(USER_ID)
             self.assertIn("no-store", result.headers["Cache-Control"])
             self.assertEqual(result.json()["email"], "reader@example.test")
+            self.assertEqual(result.json()["history_scope"], profiles.history_scope(USER_ID))
             self.assertEqual(result.json()["last_sign_in_at"], "2026-12-19T02:00:00+00:00")
             self.assertEqual(result.json()["sign_ins"], ["2026-12-19T02:00:00+00:00"])
             self.assertNotIn("must-not-appear", result.text)
@@ -75,6 +76,25 @@ class Profiles(unittest.TestCase):
                     self.assertIn(f'data-history-scope="{scope}"', response.text)
                     self.assertNotIn(USER_ID, response.text)
                     self.assertIn("no-store", response.headers["Cache-Control"])
+
+    def test_workspace_and_handbook_offer_an_inline_profile_with_shared_fields(self):
+        self.assertNotIn("profile-dialog", self.client.get("/").text)
+        self.client.cookies.set("dd_account", "synthetic-session")
+        with patch.object(accounts, "call", return_value=SAMPLE), patch.object(
+            profiles, "recorded_history"
+        ) as history:
+            for path in ("/", "/handbook"):
+                with self.subTest(path=path):
+                    result = self.client.get(path)
+                    self.assertIn('id="profile-open" aria-haspopup="dialog"', result.text)
+                    self.assertIn('<dialog id="profile-dialog"', result.text)
+                    self.assertIn('id="profile-close" autofocus', result.text)
+                    self.assertIn('id="profile-fields" hidden', result.text)
+                    self.assertIn('id="question"', result.text)
+                    self.assertNotIn('reader@example.test', result.text)
+                    self.assertNotIn('target="_blank"', result.text)
+                    self.assertNotIn('@@PROFILE', result.text)
+            history.assert_not_called()
 
     def test_profile_records_and_reads_only_current_account_sign_ins(self):
         con = MagicMock()

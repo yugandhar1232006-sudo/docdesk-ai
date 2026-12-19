@@ -37,3 +37,10 @@ blockquote{border-left:3px solid var(--accent);margin:14px 0;padding-left:12px;o
 #question-history-list:empty{display:none}
 #question-history-list li strong{display:block;overflow-wrap:anywhere}
 #question-history-list li small{display:block;margin-top:.3rem}
+
+.profile-dialog{width:min(48rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:clamp(1rem,3vw,1.65rem);border:1px solid var(--line);border-radius:16px;background:var(--paper,#fff);color:var(--ink);box-shadow:0 20px 70px #141f3640}
+.profile-dialog::backdrop{background:#141f3673}
+.profile-dialog-top{display:flex;align-items:start;justify-content:space-between;flex-wrap:wrap;gap:1rem;background:transparent;border:0;padding:0}
+.profile-dialog-top h2{margin:0}
+.profile-dialog .profile-grid[hidden]{display:none}
+.profile-dialog .profile-grid{margin-top:1rem}

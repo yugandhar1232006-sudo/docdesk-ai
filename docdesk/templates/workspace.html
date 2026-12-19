@@ -5,9 +5,10 @@
 <title>DocDesk | Your Documents</title>
 <link rel="stylesheet" href="/assets/app.css">
 <script type="module" src="/assets/workspace.mjs"></script>
+<script type="module" src="/assets/profile-dialog.mjs"></script>
 </head>
 <body>
-<header><div class="bar"><a href="/" class="brand">DocDesk</a><div class="nav-actions"><a class="quiet" href="/handbook">Sample handbook</a><a class="quiet profile-link" href="/profile" target="_blank" rel="noopener" title="Opens in a new tab to keep your files open">Profile</a><button id="out" class="quiet" type="button">Sign out</button></div></div></header>
+<header><div class="bar"><a href="/" class="brand">DocDesk</a><div class="nav-actions"><a class="quiet" href="/handbook">Sample handbook</a><a class="quiet profile-link" href="/profile" id="profile-open" aria-haspopup="dialog">Profile</a><button id="out" class="quiet" type="button">Sign out</button></div></div></header>
 <main>
 <section class="intro"><p class="eyebrow">Your document workspace</p><h1>Ask your own documents</h1><p>Add a file, ask a question, and check the original passage. Your files and questions stay in this browser tab.</p></section>
 <section class="card source-box" aria-labelledby="sources-title">
@@ -25,4 +26,5 @@
 </section>
 <section class="card evidence"><h2>Other related passages</h2><p class="muted">Related excerpts are not always answers. Check the original source.</p><div id="passages"></div></section>
 </main><footer>DocDesk · Your files are cleared when you reload or leave this page. · <a href="/privacy">Privacy</a></footer>
+@@PROFILE_DIALOG@@
 </body></html>

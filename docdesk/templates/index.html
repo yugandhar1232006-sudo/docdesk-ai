@@ -6,9 +6,10 @@
 <title>DocDesk | Knowledge Workspace</title>
 <link rel="stylesheet" href="/assets/app.css">
 <script type="module" src="/assets/app.js"></script>
+<script type="module" src="/assets/profile-dialog.mjs"></script>
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="/">DocDesk</a><div class="nav-actions"><span class="tag">Manual workspace</span><a class="quiet profile-link" href="/profile">Profile</a><button id="out" class="quiet" type="button">Sign out</button></div></div></header>
+<header><div class="bar"><a class="brand" href="/">DocDesk</a><div class="nav-actions"><span class="tag">Manual workspace</span><a class="quiet profile-link" href="/profile" id="profile-open" aria-haspopup="dialog">Profile</a><button id="out" class="quiet" type="button">Sign out</button></div></div></header>
 <main>
 <section class="intro"><p class="eyebrow">Product handbook</p><h1>Search the product manual</h1><p>Look up a policy or a product detail. If the manual doesn’t cover it, DocDesk will tell you.</p></section>
 <section class="work" aria-label="Question workspace">
@@ -37,5 +38,6 @@
 <details class="card"><summary>Browse the fictional manual</summary><div id="manual" class="manual"></div></details>
 </main>
 <footer>DocDesk · Fictional product handbook</footer>
+@@PROFILE_DIALOG@@
 </body>
 </html>
